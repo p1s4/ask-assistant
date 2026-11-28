@@ -76,13 +76,15 @@ def _plain_text(text: str) -> str:
 
 
 def _find_requesting_satellite(hass: HomeAssistant) -> str | None:
-    """The satellite handling the voice command (not idle); the only one, if there is just one."""
-    satellites = hass.states.async_all("assist_satellite")
-    for state in satellites:
+    """The satellite that is handling the voice command right now, if any.
+
+    No fallback to "the only satellite there is": a command can come from a phone or
+    another conversation client, which is not an assist_satellite, and answering on
+    the only satellite would speak in the wrong room.
+    """
+    for state in hass.states.async_all("assist_satellite"):
         if state.state not in ("idle", "unavailable", "unknown"):
             return state.entity_id
-    if len(satellites) == 1:
-        return satellites[0].entity_id
     return None
 
 

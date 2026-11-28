@@ -38,7 +38,13 @@ same in automations and in scripts.
 |---|---|---|
 | **Assistant** | no | The Assist pipeline to ask. Empty = the preferred one. |
 | **Question** | yes | What to ask, e.g. `weather forecast today`. |
-| **Where to answer** | no | Empty = the satellite that received the command. Otherwise a `media_player` or an `assist_satellite`. |
+| **Where to answer** | no | Empty = the satellite that is handling the command, if any. Otherwise a `media_player` or an `assist_satellite`. |
+
+Empty means **the satellite that is handling the command right now**, and nothing else: a command
+coming from the Home Assistant app on a phone is not an `assist_satellite`, so with this field empty
+nothing is spoken and the action only returns `speech`. To answer on a phone, set the automation's
+conversation response (`set_conversation_response`, in the visual editor *Set conversation
+response*) to `{{ risposta.speech }}` using `response_variable`, or name a speaker.
 
 Example, in an automation with a conversation trigger:
 
