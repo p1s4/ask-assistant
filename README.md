@@ -38,15 +38,24 @@ same in automations and in scripts.
 |---|---|---|
 | **Assistant** | no | The Assist pipeline to ask. Empty = the preferred one. |
 | **Question** | yes | What to ask, e.g. `weather forecast today`. |
-| **Where to answer** | no | Empty = answer where the question came from. Otherwise speak on that speaker. |
+| **Where to answer** | no | Empty = answer on the client that asked (phone, kiosk, satellite). Otherwise speak on that speaker. |
 
-**Empty (default): the action speaks by itself, where the question came from.** If an
-`assist_satellite` is handling the command (it is not `idle`), the answer is announced there — a
-kiosk answers on the kiosk, a satellite answers on that satellite — and no other block is needed in
-the automation. A client with no speaker of its own (the phone, the web UI) has no reachable audio
-endpoint: in that case the action only returns the text in `speech` with `handled: false`, and
-speaking it there is up to the caller, because Home Assistant only lets an automation write the
-conversation response (`set_conversation_response` is an automation action, not a service):
+**Empty (default): answer where the question came from.**
+- If a **satellite** is handling the command (kiosk, Voice PE...), the action speaks there itself
+  (`handled: true`).
+- Otherwise (**phone**, web) there is no speaker to talk on: the action returns the text in `speech`
+  with `handled: false`, and **sets the conversation response of the calling automation itself**
+  (experimental, see below), so the client that asked says it. No extra block needed.
+
+**A speaker set: the action speaks there itself** (announce for an `assist_satellite`, TTS for a
+`media_player`), returns `handled: true`, and the requesting client stays silent (no "Done").
+
+### Experimental: no "Set conversation response" block
+Home Assistant offers no public way for an action to set the conversation response: only the
+*Set conversation response* block can. To avoid it, the action looks up the running automation
+(through the context it was called with) and writes the response as that block would. The result
+`injected` tells whether it worked. If it did not (`injected: false`, e.g. after a Home Assistant
+update changed internals), nothing breaks: add the block as a fallback:
 
 ```yaml
 - action: ask_assistant.ask
@@ -56,10 +65,6 @@ conversation response (`set_conversation_response` is an automation action, not 
   response_variable: risposta
 - set_conversation_response: "{{ risposta.speech if not risposta.handled else '' }}"
 ```
-
-**A speaker set: the action speaks there itself** — `announce` for an `assist_satellite`, TTS for a
-`media_player` — and returns `handled: true`.
-
 
 Example, in an automation with a conversation trigger:
 
@@ -88,9 +93,6 @@ turned into sentences, because a TTS engine reads the text literally.
 
 - If the speaker never reports `playing` (slow Cast device, player in a group), the action waits
   3 s at most and moves on: the answer may overlap the next step.
-- A client with no speaker entity (the phone, the web UI) cannot be spoken to from this action: with
-  no speaker set the text is only returned. Answering there needs the conversation response, which
-  only an automation can write.
 - The answer is whatever the assistant returns: with an LLM agent the text is generated, not
   deterministic. For a fixed sentence use a template.
 

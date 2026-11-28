@@ -170,6 +170,45 @@ async def _speak_on_satellite(hass, pipeline, satellite: str, text: str, context
     await _speak_on_player(hass, pipeline, player, text, context)
 
 
+def _find_script_run(context):
+    """EXPERIMENTAL: find the automation run that called this action.
+
+    Home Assistant runs every automation inside an internal _ScriptRun object and passes
+    the same context to the actions it calls, so we look for it among the live tasks.
+    """
+    for task in asyncio.all_tasks():
+        coro = task.get_coro()
+        for _ in range(60):
+            if coro is None:
+                break
+            frame = getattr(coro, "cr_frame", None) or getattr(coro, "gi_frame", None)
+            if frame is not None:
+                obj = frame.f_locals.get("self")
+                if (
+                    type(obj).__name__ == "_ScriptRun"
+                    and hasattr(obj, "_conversation_response")
+                    and getattr(getattr(obj, "_context", None), "id", None) == context.id
+                ):
+                    return obj
+            coro = getattr(coro, "cr_await", None) or getattr(coro, "gi_yieldfrom", None)
+    return None
+
+
+def _set_conversation_response(context, text: str) -> bool:
+    """EXPERIMENTAL: set the calling automation's conversation response, as the
+    "Set conversation response" block would. Never raises, never blocks."""
+    try:
+        run = _find_script_run(context)
+        if run is None:
+            _LOGGER.debug("Automation run not found: conversation response not set")
+            return False
+        run._conversation_response = text
+        return True
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Could not set the conversation response", exc_info=True)
+        return False
+
+
 async def _handle_ask(call: ServiceCall) -> ServiceResponse:
     hass = call.hass
     question: str = call.data[ATTR_QUESTION]
@@ -203,14 +242,18 @@ async def _handle_ask(call: ServiceCall) -> ServiceResponse:
         # its own, so the text is only returned.
         target = _find_requesting_satellite(hass)
     if not target:
-        return {"speech": speech, "spoken_on": None, "handled": False}
+        # No speaker (phone, web): the client that asked is the one that talks.
+        injected = _set_conversation_response(call.context, speech)
+        return {"speech": speech, "spoken_on": None, "handled": False, "injected": injected}
 
     if target.split(".")[0] == "assist_satellite":
         await _speak_on_satellite(hass, pipeline, target, speech, call.context)
     else:
         await _speak_on_player(hass, pipeline, target, speech, call.context)
 
-    return {"speech": speech, "spoken_on": target, "handled": True}
+    # The speaker already talked: keep the requesting client silent (no "Done").
+    injected = _set_conversation_response(call.context, "")
+    return {"speech": speech, "spoken_on": target, "handled": True, "injected": injected}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
