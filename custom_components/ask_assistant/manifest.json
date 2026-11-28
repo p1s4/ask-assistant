@@ -1,7 +1,7 @@
 {
   "domain": "ask_assistant",
   "name": "Chiedi all'assistente",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "documentation": "https://github.com/p1s4/ask-assistant",
   "issue_tracker": "https://github.com/p1s4/ask-assistant/issues",
   "codeowners": [

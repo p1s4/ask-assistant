@@ -141,7 +141,7 @@ async def _handle_ask(call: ServiceCall) -> ServiceResponse:
     question: str = call.data[ATTR_QUESTION]
 
     try:
-        pipeline = await async_get_pipeline(hass, call.data.get(ATTR_ASSISTANT) or None)
+        pipeline = async_get_pipeline(hass, call.data.get(ATTR_ASSISTANT) or None)
     except Exception as err:  # pipeline non trovata
         raise ServiceValidationError(f"Assistente non trovato: {err}") from err
 
