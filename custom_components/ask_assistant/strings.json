@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Ask assistant",
+        "title": "Ask Assistant",
         "description": "Adds the \"Ask assistant\" action: asks an already configured voice assistant a question and speaks the answer."
       }
     },
@@ -21,7 +21,7 @@
         },
         "question": {
           "name": "Question",
-          "description": "The question to ask, e.g. \"weather forecast today\"."
+          "description": "The question to ask, for example \"weather forecast today\"."
         },
         "speaker": {
           "name": "Where to answer",

@@ -1,72 +1,80 @@
-# Chiedi all'assistente
+# Ask Assistant
 
-Azione di Home Assistant che **fa una domanda a un assistente vocale già configurato** (una
-pipeline Assist, quindi anche un agente LLM) e **pronuncia la risposta** sul dispositivo che ha
-ricevuto il comando o su una cassa a scelta. Nessun template da scrivere.
+A Home Assistant action that **asks a configured voice assistant** (an Assist pipeline, so also an
+LLM agent) a question and **speaks the answer** on the device that received the command, or on a
+speaker of your choice. No templates to write.
 
-Serve quando una routine deve *dire* qualcosa che va chiesto a un assistente — il meteo, uno stato
-di casa — e i blocchi successivi devono partire **dopo** che la risposta è stata pronunciata.
+It exists for the case where a routine has to *say* something that must be asked of an assistant —
+the weather, the state of the house — and the following steps have to start **after** the answer
+has been spoken.
 
-## Installazione
+## Installation
 
-### HACS (consigliata)
+### Marketplace (HACS successor, 2026.11+)
 
-1. HACS → ⋮ → *Repository personalizzati*
-2. URL: `https://github.com/p1s4/ask-assistant` — categoria **Integrazione**
-3. Installa, poi riavvia Home Assistant
+1. Settings → Marketplace → ⋮ → add a custom repository
+2. URL: `https://github.com/p1s4/ask-assistant` — category **Integration**
+3. Install, then restart Home Assistant
 
-### Manuale
+### HACS
 
-Copia la cartella `custom_components/ask_assistant` in `config/custom_components/` e riavvia.
+HACS → ⋮ → *Custom repositories* → `https://github.com/p1s4/ask-assistant`, category **Integration**.
 
-## Attivazione
+### Manual
 
-Impostazioni → Dispositivi e servizi → **Aggiungi integrazione** → *Chiedi all'assistente*.
-Non ci sono opzioni da configurare: serve solo a registrare l'azione.
+Copy `custom_components/ask_assistant` into `config/custom_components/` and restart.
 
-## Uso
+## Setup
 
-L'azione è `ask_assistant.ask`, disponibile nell'editor visuale come **Chiedi all'assistente**,
-sia nelle automazioni sia negli script.
+Settings → Devices & services → **Add integration** → *Ask Assistant*. There is nothing to
+configure: the entry only registers the action.
 
-| Campo | Obbligatorio | Cosa |
+## Usage
+
+The action is `ask_assistant.ask`, shown in the visual editor as **Ask assistant**, and it works the
+same in automations and in scripts.
+
+| Field | Required | Meaning |
 |---|---|---|
-| **Assistente** | no | La pipeline Assist da interrogare. Vuoto = quella preferita. |
-| **Domanda** | sì | Cosa chiedere, es. `previsioni meteo oggi`. |
-| **Dove rispondere** | no | Vuoto = il satellite che ha ricevuto il comando. Altrimenti una `media_player` o un `assist_satellite`. |
+| **Assistant** | no | The Assist pipeline to ask. Empty = the preferred one. |
+| **Question** | yes | What to ask, e.g. `weather forecast today`. |
+| **Where to answer** | no | Empty = the satellite that received the command. Otherwise a `media_player` or an `assist_satellite`. |
 
-Esempio in un'automazione con trigger *conversation*:
+Example, in an automation with a conversation trigger:
 
 ```yaml
 - action: ask_assistant.ask
   data:
     assistant: <pipeline_id>
-    question: previsioni meteo oggi
+    question: weather forecast today
 ```
 
-L'azione **blocca** finché la frase non è stata pronunciata (max 120 s), così le azioni successive
-partono a risposta finita. Restituisce `speech` (il testo pronunciato) e `spoken_on` (dove), quindi
-si può usare anche con `response_variable`.
+The action **blocks** until the sentence has been spoken (120 s at most), so the following actions
+start after the answer. It returns `speech` (the text that was spoken) and `spoken_on` (where), so it
+can also be used with `response_variable`.
 
-## Come parla
+## How it speaks
 
-- Se il destinatario è un `assist_satellite`, usa `assist_satellite.announce` (senza suono di
-  preannuncio): voce e lingua sono quelle della pipeline del satellite.
-- Se il destinatario è una `media_player`, usa il motore TTS e la voce della pipeline scelta.
-- Se l'annuncio sul satellite fallisce, ripiega sulla `media_player` dello stesso dispositivo.
+- If the target is an `assist_satellite`, it uses `assist_satellite.announce` (no pre-announce
+  sound): voice and language come from the satellite's own pipeline.
+- If the target is a `media_player`, it uses the selected pipeline's TTS engine and voice.
+- If announcing on the satellite fails, it falls back to the `media_player` of the same device.
 
-## Limiti noti
+The answer is also **cleaned for speech**: markdown, bullet lists, links and emoji are removed or
+turned into sentences, because a TTS engine reads the text literally.
 
-- Se la cassa non passa mai allo stato `playing` (Cast lento, player in gruppo), l'azione aspetta
-  al massimo 3 s e prosegue: la risposta potrebbe sovrapporsi al blocco successivo.
-- La risposta è quella che l'assistente restituisce: con un agente LLM il testo è generato, non
-  deterministico. Per una frase fissa serve un template.
+## Known limits
 
-## Manutenzione
+- If the speaker never reports `playing` (slow Cast device, player in a group), the action waits
+  3 s at most and moves on: the answer may overlap the next step.
+- The answer is whatever the assistant returns: with an LLM agent the text is generated, not
+  deterministic. For a fixed sentence use a template.
 
-Progetto personale, mantenuto insieme alla mia installazione: aggiorno quando aggiorno la mia
-copia, senza supporto attivo.
+## Maintenance
 
-## Licenza
+Personal project, maintained alongside my own setup: I update it when I update my own copy, with no
+active support.
 
-MIT — vedi `LICENSE`.
+## License
+
+MIT — see `LICENSE`.

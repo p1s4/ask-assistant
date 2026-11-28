@@ -1,9 +1,10 @@
-"""Chiedi all'assistente: fa una domanda a un assistente (pipeline) già configurato
-e pronuncia la risposta dove è stata richiesta o su una cassa a scelta."""
+"""Ask the assistant: ask a configured assistant (an Assist pipeline) a question and
+speak the answer on the device that received the command, or on a speaker you pick."""
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 
 import voluptuous as vol
 
@@ -39,11 +40,43 @@ SERVICE_SCHEMA = vol.Schema(
 )
 
 SPEAK_TIMEOUT = 120
-STARTUP_POLLS = 6  # 3 s per vedere la cassa partire
+STARTUP_POLLS = 6  # 3 s to see the speaker actually start
+
+_MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+_MD_MARKS = re.compile(r"[*_`#>]+")
+_MD_BULLET = re.compile(r"^\s*(?:[-•–]|\d+[.)])\s+", re.MULTILINE)
+_EMOJI = re.compile(
+    "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF\uFE0F\u200d]+"
+)
+_SENTENCE_END = re.compile(r"[.!?:;]$")
+
+
+def _plain_text(text: str) -> str:
+    """TTS reads the answer literally: drop markdown, turn lists into sentences."""
+    text = _MD_LINK.sub(r"\1", text)
+    text = _EMOJI.sub("", text)
+    lines = []
+    for line in text.splitlines():
+        line = _MD_BULLET.sub("", line)
+        line = _MD_MARKS.sub("", line).strip()
+        if line:
+            lines.append(line)
+    out = ""
+    for line in lines:
+        if not out:
+            out = line
+        elif _SENTENCE_END.search(out):
+            out += " " + line
+        else:
+            out += ". " + line
+    out = re.sub(r"\s+", " ", out).strip()
+    if out and not _SENTENCE_END.search(out):
+        out += "."
+    return out
 
 
 def _find_requesting_satellite(hass: HomeAssistant) -> str | None:
-    """Satellite che sta gestendo il comando vocale (non idle); se ce n'è uno solo, quello."""
+    """The satellite handling the voice command (not idle); the only one, if there is just one."""
     satellites = hass.states.async_all("assist_satellite")
     for state in satellites:
         if state.state not in ("idle", "unavailable", "unknown"):
@@ -54,7 +87,7 @@ def _find_requesting_satellite(hass: HomeAssistant) -> str | None:
 
 
 def _sibling_media_player(hass: HomeAssistant, satellite_id: str) -> str | None:
-    """Media player dello stesso dispositivo del satellite (fallback)."""
+    """The media player of the same device as the satellite (fallback path)."""
     ent_reg = er.async_get(hass)
     entry = ent_reg.async_get(satellite_id)
     if not entry or not entry.device_id:
@@ -66,7 +99,7 @@ def _sibling_media_player(hass: HomeAssistant, satellite_id: str) -> str | None:
 
 
 def _conversation_language(hass: HomeAssistant, pipeline) -> str | None:
-    """`conversation_language` può valere "*" (qualunque lingua): non è una lingua da passare all'agente."""
+    """`conversation_language` can be "*" (any language): not a language to pass to the agent."""
     language = pipeline.conversation_language
     if not language or "*" in language:
         language = pipeline.language or hass.config.language
@@ -74,14 +107,14 @@ def _conversation_language(hass: HomeAssistant, pipeline) -> str | None:
 
 
 async def _wait_player_done(hass: HomeAssistant, player: str) -> None:
-    """Aspetta che la cassa finisca di parlare, così i blocchi successivi partono dopo."""
+    """Wait until the speaker has finished talking, so the next actions run afterwards."""
     for _ in range(STARTUP_POLLS):
         state = hass.states.get(player)
         if state and state.state == "playing":
             break
         await asyncio.sleep(0.5)
     else:
-        _LOGGER.debug("%s non è mai passato a playing: non aspetto", player)
+        _LOGGER.debug("%s never reported playing: not waiting", player)
         return
     async with asyncio.timeout(SPEAK_TIMEOUT):
         while (state := hass.states.get(player)) and state.state in (
@@ -96,7 +129,7 @@ async def _speak_on_player(hass, pipeline, player: str, text: str, context) -> N
     if not tts_entity:
         ids = hass.states.async_entity_ids("tts")
         if not ids:
-            raise HomeAssistantError("Nessun motore TTS disponibile")
+            raise HomeAssistantError("No text-to-speech engine available")
         tts_entity = ids[0]
     data = {
         "entity_id": tts_entity,
@@ -126,13 +159,13 @@ async def _speak_on_satellite(hass, pipeline, satellite: str, text: str, context
         return
     except (HomeAssistantError, TimeoutError) as err:
         _LOGGER.warning(
-            "announce su %s non riuscito (%s), provo la cassa dello stesso dispositivo",
+            "announce on %s failed (%s), trying the media player of the same device",
             satellite,
             err,
         )
     player = _sibling_media_player(hass, satellite)
     if not player:
-        raise HomeAssistantError(f"Impossibile parlare su {satellite}")
+        raise HomeAssistantError(f"Cannot speak on {satellite}")
     await _speak_on_player(hass, pipeline, player, text, context)
 
 
@@ -142,8 +175,8 @@ async def _handle_ask(call: ServiceCall) -> ServiceResponse:
 
     try:
         pipeline = async_get_pipeline(hass, call.data.get(ATTR_ASSISTANT) or None)
-    except Exception as err:  # pipeline non trovata
-        raise ServiceValidationError(f"Assistente non trovato: {err}") from err
+    except Exception as err:  # pipeline not found
+        raise ServiceValidationError(f"Assistant not found: {err}") from err
 
     result = await conversation.async_converse(
         hass,
@@ -159,14 +192,15 @@ async def _handle_ask(call: ServiceCall) -> ServiceResponse:
         else ""
     )
     if result.response.response_type.value == "error" or not speech:
-        raise HomeAssistantError(f"L'assistente non ha dato una risposta: {speech or 'vuota'}")
+        raise HomeAssistantError(f"The assistant gave no answer: {speech or 'empty'}")
+    speech = _plain_text(speech)
 
     target = call.data.get(ATTR_SPEAKER)
     if not target:
         target = _find_requesting_satellite(hass)
     if not target:
         _LOGGER.warning(
-            "Nessun dispositivo dove rispondere: scegli una cassa nel campo 'Dove rispondere'"
+            "Nowhere to answer on: pick a speaker in the 'Where to answer' field"
         )
         return {"speech": speech, "spoken_on": None}
 
