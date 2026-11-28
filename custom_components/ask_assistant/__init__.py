@@ -75,6 +75,18 @@ def _plain_text(text: str) -> str:
     return out
 
 
+def _find_requesting_satellite(hass: HomeAssistant) -> str | None:
+    """The satellite handling the voice command right now (it is not idle), if any.
+
+    No fallback to "the only satellite there is": the request may come from a phone,
+    and answering there would speak in the wrong room.
+    """
+    for state in hass.states.async_all("assist_satellite"):
+        if state.state not in ("idle", "unavailable", "unknown"):
+            return state.entity_id
+    return None
+
+
 def _sibling_media_player(hass: HomeAssistant, satellite_id: str) -> str | None:
     """The media player of the same device as the satellite (fallback path)."""
     ent_reg = er.async_get(hass)
@@ -186,9 +198,11 @@ async def _handle_ask(call: ServiceCall) -> ServiceResponse:
 
     target = call.data.get(ATTR_SPEAKER)
     if not target:
-        # Default: do not speak here. The caller returns the text as the conversation
-        # response, so it is spoken by the client that asked (phone, kiosk, satellite):
-        # the native "answer where the question came from".
+        # Default: answer where the question came from. A satellite handling the command
+        # is visible as a non-idle state; anything else (phone, web) has no speaker of
+        # its own, so the text is only returned.
+        target = _find_requesting_satellite(hass)
+    if not target:
         return {"speech": speech, "spoken_on": None, "handled": False}
 
     if target.split(".")[0] == "assist_satellite":
