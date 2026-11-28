@@ -53,7 +53,7 @@ same in automations and in scripts.
 ### Experimental: no "Set conversation response" block
 Home Assistant offers no public way for an action to set the conversation response: only the
 *Set conversation response* block can. To avoid it, the action looks up the running automation
-(through the context it was called with) and writes the response as that block would. The result
+(through the context it was called with) and adds the response as that block would: if an earlier block already set one (e.g. a greeting), the answer is **appended** to it. A *Set conversation response* block placed **after** the action replaces everything, so keep the greeting before it. The result
 `injected` tells whether it worked. If it did not (`injected: false`, e.g. after a Home Assistant
 update changed internals), nothing breaks: add the block as a fallback:
 

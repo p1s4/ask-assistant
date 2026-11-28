@@ -195,14 +195,24 @@ def _find_script_run(context):
 
 
 def _set_conversation_response(context, text: str) -> bool:
-    """EXPERIMENTAL: set the calling automation's conversation response, as the
-    "Set conversation response" block would. Never raises, never blocks."""
+    """EXPERIMENTAL: add to the calling automation's conversation response, as the
+    "Set conversation response" block would, appending to what earlier blocks set.
+    Never raises, never blocks."""
     try:
         run = _find_script_run(context)
         if run is None:
             _LOGGER.debug("Automation run not found: conversation response not set")
             return False
-        run._conversation_response = text
+        current = run._conversation_response
+        if isinstance(current, str) and current.strip():
+            # An earlier block already set a response (a greeting): append to it.
+            if text:
+                current = current.strip()
+                sep = " " if _SENTENCE_END.search(current) else ". "
+                run._conversation_response = current + sep + text
+            # empty text: keep what was already there
+        else:
+            run._conversation_response = text
         return True
     except Exception:  # noqa: BLE001
         _LOGGER.debug("Could not set the conversation response", exc_info=True)
