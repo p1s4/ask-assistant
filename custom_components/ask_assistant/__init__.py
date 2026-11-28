@@ -75,19 +75,6 @@ def _plain_text(text: str) -> str:
     return out
 
 
-def _find_requesting_satellite(hass: HomeAssistant) -> str | None:
-    """The satellite that is handling the voice command right now, if any.
-
-    No fallback to "the only satellite there is": a command can come from a phone or
-    another conversation client, which is not an assist_satellite, and answering on
-    the only satellite would speak in the wrong room.
-    """
-    for state in hass.states.async_all("assist_satellite"):
-        if state.state not in ("idle", "unavailable", "unknown"):
-            return state.entity_id
-    return None
-
-
 def _sibling_media_player(hass: HomeAssistant, satellite_id: str) -> str | None:
     """The media player of the same device as the satellite (fallback path)."""
     ent_reg = er.async_get(hass)
@@ -199,19 +186,17 @@ async def _handle_ask(call: ServiceCall) -> ServiceResponse:
 
     target = call.data.get(ATTR_SPEAKER)
     if not target:
-        target = _find_requesting_satellite(hass)
-    if not target:
-        _LOGGER.warning(
-            "Nowhere to answer on: pick a speaker in the 'Where to answer' field"
-        )
-        return {"speech": speech, "spoken_on": None}
+        # Default: do not speak here. The caller returns the text as the conversation
+        # response, so it is spoken by the client that asked (phone, kiosk, satellite):
+        # the native "answer where the question came from".
+        return {"speech": speech, "spoken_on": None, "handled": False}
 
     if target.split(".")[0] == "assist_satellite":
         await _speak_on_satellite(hass, pipeline, target, speech, call.context)
     else:
         await _speak_on_player(hass, pipeline, target, speech, call.context)
 
-    return {"speech": speech, "spoken_on": target}
+    return {"speech": speech, "spoken_on": target, "handled": True}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

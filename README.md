@@ -38,13 +38,25 @@ same in automations and in scripts.
 |---|---|---|
 | **Assistant** | no | The Assist pipeline to ask. Empty = the preferred one. |
 | **Question** | yes | What to ask, e.g. `weather forecast today`. |
-| **Where to answer** | no | Empty = the satellite that is handling the command, if any. Otherwise a `media_player` or an `assist_satellite`. |
+| **Where to answer** | no | Empty = answer on the client that asked (phone, kiosk, satellite). Otherwise speak on that speaker. |
 
-Empty means **the satellite that is handling the command right now**, and nothing else: a command
-coming from the Home Assistant app on a phone is not an `assist_satellite`, so with this field empty
-nothing is spoken and the action only returns `speech`. To answer on a phone, set the automation's
-conversation response (`set_conversation_response`, in the visual editor *Set conversation
-response*) to `{{ risposta.speech }}` using `response_variable`, or name a speaker.
+**Empty (default): the action does not speak.** It returns the text in `speech` and `handled: false`,
+and the caller hands it back as the conversation response, so it is spoken **by the client that
+asked** — the phone on the phone, the kiosk on the kiosk. This is the native "answer where the
+question came from", and it works the same for every client:
+
+```yaml
+- action: ask_assistant.ask
+  data:
+    assistant: <pipeline_id>
+    question: weather forecast today
+  response_variable: risposta
+- set_conversation_response: "{{ risposta.speech if not risposta.handled else '' }}"
+```
+
+**A speaker set: the action speaks there itself** (announce for an `assist_satellite`, TTS for a
+`media_player`), returns `handled: true`, and the template above keeps the requesting client silent
+so the sentence is not said twice.
 
 Example, in an automation with a conversation trigger:
 
