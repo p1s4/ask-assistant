@@ -1,0 +1,24 @@
+{
+  "domain": "ask_assistant",
+  "name": "Chiedi all'assistente",
+  "version": "0.1.1",
+  "documentation": "https://github.com/p1s4/ask-assistant",
+  "issue_tracker": "https://github.com/p1s4/ask-assistant/issues",
+  "codeowners": [
+    "@p1s4"
+  ],
+  "config_flow": true,
+  "single_config_entry": true,
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "dependencies": [
+    "conversation",
+    "assist_pipeline",
+    "tts"
+  ],
+  "after_dependencies": [
+    "assist_satellite",
+    "media_player"
+  ],
+  "requirements": []
+}

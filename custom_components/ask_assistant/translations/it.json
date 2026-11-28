@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Chiedi all'assistente",
+        "description": "Aggiunge l'azione «Chiedi all'assistente»: fa una domanda a un assistente vocale già configurato e pronuncia la risposta."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Già configurato."
+    }
+  },
+  "services": {
+    "ask": {
+      "name": "Chiedi all'assistente",
+      "description": "Fa una domanda a un assistente (pipeline) già configurato e pronuncia la risposta.",
+      "fields": {
+        "assistant": {
+          "name": "Assistente",
+          "description": "L'assistente vocale (pipeline) a cui fare la domanda. Se vuoto usa quello preferito."
+        },
+        "question": {
+          "name": "Domanda",
+          "description": "La domanda da fare, ad esempio «previsioni meteo oggi»."
+        },
+        "speaker": {
+          "name": "Dove rispondere",
+          "description": "Lascia vuoto per rispondere sul dispositivo che ha ricevuto il comando, oppure scegli una cassa."
+        }
+      }
+    }
+  }
+}

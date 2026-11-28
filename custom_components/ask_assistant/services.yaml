@@ -1,0 +1,19 @@
+ask:
+  fields:
+    assistant:
+      required: false
+      selector:
+        assist_pipeline:
+    question:
+      required: true
+      example: "previsioni meteo oggi"
+      selector:
+        text:
+    speaker:
+      required: false
+      selector:
+        entity:
+          multiple: false
+          filter:
+            - domain: media_player
+            - domain: assist_satellite
